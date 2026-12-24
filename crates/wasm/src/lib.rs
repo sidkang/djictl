@@ -1,4 +1,4 @@
-//! Browser bindings for the shared protocol. JavaScript owns the USB session and timeouts.
+//! Browser bindings for the shared protocol. JavaScript owns transport sessions and timeouts.
 use djictl_core::{
     Confirmation, Decoder, Pending, Status, frames,
     settings::{self, Change},
@@ -113,6 +113,26 @@ impl Mic {
             self.latest = Some(status.clone());
         }
         update
+    }
+}
+
+/// One passive legacy transmitter session. Create a new instance on reconnect.
+#[derive(Default)]
+#[wasm_bindgen]
+pub struct BleMic {
+    decoder: djictl_core::ble::Decoder,
+}
+
+#[wasm_bindgen]
+impl BleMic {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Return a JSON snapshot, or the string `null` if no status was decoded.
+    pub fn push(&mut self, bytes: &[u8]) -> String {
+        serde_json::to_string(&self.decoder.push(bytes)).unwrap_or_else(|_| "null".into())
     }
 }
 

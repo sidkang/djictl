@@ -1,4 +1,5 @@
 //! Passive DUML v1 framing and merged Mobile RX status snapshots.
+pub mod ble;
 mod confirmation;
 pub use confirmation::{Confirmation, Pending};
 pub mod settings;

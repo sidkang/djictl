@@ -15,8 +15,7 @@
   gap: 10px;
   padding: 15px 20px;
   font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 600;
   color: var(--ink);
   cursor: pointer;
   user-select: none;
@@ -35,8 +34,7 @@
 
 .audio-tool > summary::before {
   content: "A/B";
-  font: 650 11px/1 var(--mono);
-  letter-spacing: 0.04em;
+  font: 600 11px/1 var(--font-ui);
   color: var(--ink-secondary);
   background: var(--surface-subtle);
   border: 1px solid var(--line);
@@ -93,7 +91,7 @@
   border-radius: 12px;
   border: 1px solid var(--line);
 }
-.take strong, .take span { font: 600 13px var(--mono); }
+.take strong, .take span { font: 600 13px var(--font-ui); }
 .take span { min-width: 4ch; text-align: right; color: var(--muted); }
 .take progress {
   flex: 1;
@@ -136,7 +134,7 @@
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--line);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
 }
 .take-record::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #e33d42; }
 .recording .take-record::before { border-radius: 2px; }

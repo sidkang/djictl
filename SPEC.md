@@ -2,6 +2,8 @@
 
 Independent DJI Mic configuration. Optional, user-initiated web A/B monitoring uses short in-memory clips only; no recording library. Apache-2.0. Delivery order: Rust core → CLI → static WebUSB client. No mandatory daemon or network service.
 
+Bluetooth: the browser may subscribe to a user-selected Mini/Mini 2 transmitter. Decode legacy V02 status separately from USB RX frames. No automatic connection, configuration writes, or synthetic slot assignments.
+
 Start with USB 2ca3:4011, interface 6 only. Never seize the device. Keep framing, status parsing, capabilities and command validation platform independent. Distinguish receiver, broadcast and individual transmitter settings. Discover slots from status, never assume TX1. Redact serial numbers and addresses. Treat physical noise cancellation as read-only.
 
 ## CLI

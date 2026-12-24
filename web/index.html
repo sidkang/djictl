@@ -9,6 +9,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="modulepreload" href="./main.js">
   <link rel="modulepreload" href="./usb.js">
+  <link rel="modulepreload" href="./ble.js">
   <link rel="modulepreload" href="./pkg/djictl_wasm.js">
   <link rel="preload" href="./pkg/djictl_wasm_bg.wasm" as="fetch" type="application/wasm" crossorigin>
   <link rel="stylesheet" href="./style.css">
@@ -27,7 +28,7 @@
           </svg>
         </span>
         <span class="brand-name">djictl</span>
-        <span class="brand-sub">WebUSB</span>
+        <span class="brand-sub">USB · BLE</span>
       </a>
       <div class="mast-actions">
         <div id="language" class="language-picker segmented" role="group" aria-label="显示语言" data-aria-en="Display language">
@@ -49,11 +50,22 @@
         <p class="lead" data-en="View and change receiver and transmitter settings directly in your browser. No app or account required.">在浏览器中配置接收器和发射器，无需安装或登录。</p>
         <div class="actions">
           <button id="connect" class="btn primary" type="button" disabled>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M6.5 2.5v4m7-4v4M4.5 6.5h11v3a5.5 5.5 0 0 1-11 0zm5.5 8.5v3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span data-en="Connect USB device">连接 USB 设备</span>
+            <span data-en="Connect device">连接设备</span>
+            <svg id="connect-arrow" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
+          <div id="connection-options" popover="auto" role="group" aria-label="连接方式" data-aria-en="Connection method">
+            <button id="usb-connect" type="button">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M6.5 2.5v4m7-4v4M4.5 6.5h11v3a5.5 5.5 0 0 1-11 0zm5.5 8.5v3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-en="USB receiver">USB 接收器</span>
+            </button>
+            <button id="ble-connect" type="button">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 10-5 4V1l5 4L5 15"/></svg>
+              <span data-en="Bluetooth transmitter">蓝牙发射器</span>
+            </button>
+            <small data-en="Bluetooth is read-only. Put the transmitter in pairing mode first.">蓝牙只读，请先让发射器进入配对模式。</small>
+          </div>
           <button id="demo" class="btn secondary" type="button" data-en="Try demo">查看演示</button>
         </div>
         <p class="notice" id="notice" role="status" aria-live="polite" data-en="Loading USB controls…">正在初始化 USB 控制模块…</p>
@@ -109,7 +121,7 @@
         </div>
         <div class="spec-item">
           <span class="spec-label" data-en="Connection">通信方式</span>
-          <span class="spec-value" data-en="Direct USB connection">USB 直连</span>
+          <span class="spec-value" data-en="USB · Bluetooth (read-only)">USB · 蓝牙（只读）</span>
         </div>
         <div class="spec-item">
           <span class="spec-label" data-en="Browser">推荐浏览器</span>
@@ -122,6 +134,16 @@
       <span class="connecting-spinner" aria-hidden="true"></span>
       <span data-en="Connecting…">连接中…</span>
     </div>
+    <section id="ble-panel" class="console" aria-labelledby="ble-title" hidden>
+      <div class="console-head">
+        <div class="console-heading"><h1 id="ble-title" data-en="Bluetooth transmitter">蓝牙发射器</h1></div>
+        <button id="ble-leave" type="button" class="btn secondary toolbar-btn" data-en="Disconnect">断开设备</button>
+      </div>
+      <div class="panel">
+        <header class="panel-head"><div class="panel-title-group"><span class="tag">BLE</span><h2 data-en="Transmitter status">发射器状态</h2></div><span class="panel-caption" data-en="Experimental · Read only">实验性 · 只读</span></header>
+        <div id="ble-data" class="settings-list"></div>
+      </div>
+    </section>
     <section id="console" class="console" aria-labelledby="console-title" hidden>
       <div class="console-head">
         <div class="console-heading">

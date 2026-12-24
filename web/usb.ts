@@ -158,7 +158,7 @@ export class Session {
         return await usb.requestDevice({ filters: [{ vendorId: VENDOR, productId: PRODUCT }] });
       } catch (error) {
         if (error instanceof DOMException && error.name === 'NotFoundError') {
-          throw new Error(t('未选择 USB 设备。', 'No USB device selected.'));
+          throw error;
         }
         throw new Error(t('无法取得 USB 访问权限。', 'Could not obtain USB access.'));
       }
@@ -196,7 +196,8 @@ export class Session {
       state.mic = this.createMic();
       void this.read(state, device, state.mic);
     } catch (error) {
-      await this.stop(state, message(error, t('USB 连接失败。', 'USB connection failed.')));
+      const dismissed = !state.device && error instanceof DOMException && error.name === 'NotFoundError';
+      await this.stop(state, dismissed ? undefined : message(error, t('USB 连接失败。', 'USB connection failed.')));
       throw error;
     }
   }

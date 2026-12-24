@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Session } from '../target/web/usb.js';
-import { initSync, Mic } from '../target/web/pkg/djictl_wasm.js';
+import { initSync, Mic, BleMic } from '../target/web/pkg/djictl_wasm.js';
 
 initSync({ module: await readFile(new URL('../target/web/pkg/djictl_wasm_bg.wasm', import.meta.url)) });
 
-function reply(command, payload, seq = 0) {
+function reply(command, payload, seq = 0, sender = 0x5a) {
   function crc(data, seed, polynomial) {
     for (const byte of data) {
       seed ^= byte;
@@ -16,11 +16,22 @@ function reply(command, payload, seq = 0) {
     return seed;
   }
   const header = [0x55, 13 + payload.length, 4];
-  const frame = [...header, crc(header, 0x77, 0x8c), 0x5a, 2, seq & 255, seq >> 8,
+  const frame = [...header, crc(header, 0x77, 0x8c), sender, 2, seq & 255, seq >> 8,
     command === 1 ? 0x80 : 0, 0x5b, command, ...payload];
   const sum = crc(frame, 0x3692, 0x8408);
   return new DataView(Uint8Array.from([...frame, sum & 255, sum >> 8]).buffer);
 }
+
+test('compiled BLE decoder joins fragmented TX status and excludes identifier bytes', () => {
+  const mic = new BleMic();
+  try {
+    const packet = new Uint8Array(reply(3, [1, 0, 0, 0x90, 0x16, 0, 0x80, 2, 3, 17, 0, 4, 84, 69, 83, 84], 0, 0x3a).buffer);
+    assert.equal(JSON.parse(mic.push(packet.slice(0, 9))), null);
+    const status = JSON.parse(mic.push(packet.slice(9)));
+    assert.deepEqual(status, { firmware: '02.03.17.00', battery_level: 5, charging: true,
+      auto_off: true, led_on: false, noise_cancellation_via_button: true });
+  } finally { mic.free(); }
+});
 
 function status(gain) {
   const rx = new Uint8Array(32);

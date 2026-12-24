@@ -9,6 +9,7 @@ Configure a DJI Mic Series Mobile Receiver (`2ca3:4011`) over USB from Chrome/Ed
 ## Features
 
 - **WebUSB panel:** adjust settings, watch live input levels, and compare two 5-second audio clips in memory.
+- **Web Bluetooth (experimental):** read status directly from a Mini or Mini 2 transmitter. [Pairing and limitations](docs/usage.md#bluetooth).
 - **CLI:** inspect status (text or JSON), change settings, and preview writes with `--dry-run`.
 - **Profiles:** save named TOML presets and share them between the CLI and browser.
 

@@ -59,6 +59,14 @@ Open `http://127.0.0.1:8080` in desktop Chrome or Edge. Demo mode runs on synthe
 - Writes still require a hardware ACK and fresh status. If a write times out, check current state before retrying.
 - CLI hardware test results above do not establish WebUSB compatibility.
 
+### Bluetooth
+
+Experimental, browser only. Use a browser with Web Bluetooth on HTTPS or localhost. Disconnect the USB session first. Put one DJI Mic Mini or Mini 2 **transmitter** in Bluetooth pairing mode and choose Bluetooth on the landing page. Pairing may interrupt an existing wireless link; do not switch during a take.
+
+The page subscribes to GATT service FFF0, characteristic FFF4. It reads legacy V02 status notifications (battery grade, charging flag, LED, auto-off, noise button setting and firmware). The button setting is not a measurement of active noise reduction. No settings or time sync commands are sent, and no device name suffix or serial is shown. There is no Bluetooth audio capture, automatic reconnect, profile application or Mini 2S support. The decoder has synthetic tests, not hardware verification. If the transmitter disconnects in its case, charging status is unavailable.
+
+Protocol references: [dji-mic-mo](https://github.com/usokawa/dji-mic-mo) and [DJIMicTray](https://github.com/qqqqqf-q/DJIMicTray).
+
 ### Hosting and USB setup
 
 Deploy the contents of `target/web/` over HTTPS with `.wasm` served as `application/wasm`. No backend, telemetry, or native CLI is needed.

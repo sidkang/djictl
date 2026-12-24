@@ -3,9 +3,10 @@ import { mountProfiles } from './profiles.js';
 import { mountAudio } from './audio.js';
 import { mountReport } from './report.js';
 import type { ToolContext } from './tools.js';
-import init, { Mic } from './pkg/djictl_wasm.js';
+import { BleSession } from './ble.js';
+import init, { BleMic, Mic } from './pkg/djictl_wasm.js';
 import { Session } from './usb.js';
-import type { Status } from './types.js';
+import type { BleStatus, Status } from './types.js';
 import { sample, demoChange } from './demo.js';
 import { rx, tx, forSlot, txDivergent, validValue, settingFullName, signed, type Setting } from './settings.js';
 
@@ -18,6 +19,8 @@ function element<T extends HTMLElement>(id: string): T {
 const landing = element('landing');
 const consoleView = element('console');
 const connect = element<HTMLButtonElement>('connect');
+const bleConnect = element<HTMLButtonElement>('ble-connect');
+const bleLeave = element<HTMLButtonElement>('ble-leave');
 const demo = element<HTMLButtonElement>('demo');
 const leave = element<HTMLButtonElement>('leave');
 const notice = element('notice');
@@ -39,7 +42,8 @@ if (language === 'en') {
 }
 
 let state: Status | undefined;
-let mode: 'idle' | 'connecting' | 'device' | 'demo' = 'idle';
+let mode: ReturnType<ToolContext['mode']> = 'idle';
+let bleState: BleStatus | undefined;
 let ready = false;
 let allowAutoConnect = true;
 let working = false;
@@ -49,6 +53,15 @@ let frame = 0;
 let lastControls = '';
 
 const compatible = window.isSecureContext && 'usb' in navigator;
+const bluetooth = window.isSecureContext && 'bluetooth' in navigator;
+const options = element('connection-options');
+const instructions = compatible ? '' : t('蓝牙只读，请先让发射器进入配对模式。', 'Bluetooth is read-only. Put the transmitter in pairing mode first.');
+if (compatible && bluetooth) {
+  connect.setAttribute('popovertarget', options.id);
+} else {
+  element('connect-arrow').hidden = true;
+  connect.addEventListener('click', () => bluetooth ? connectBle() : connectUsb());
+}
 
 const session = new Session(
   () => new Mic(),
@@ -206,6 +219,31 @@ function datum(parent: HTMLElement, label: string, hint: string) {
   return append(controlSlot, 'span', 'readonly-pill', na);
 }
 
+const batteryPercent = (grade: number) => `≈${Math.round((7 - grade) / 6 * 100)}%`;
+const bleData = element('ble-data');
+const bleFields = [
+  ['battery_level', t('电量', 'Battery')], ['charging', t('充电中', 'Charging')],
+  ['led_on', t('指示灯', 'LED')], ['auto_off', t('自动关机', 'Auto-off')],
+  ['noise_cancellation_via_button', t('按键切换降噪', 'Noise reduction button')],
+  ['firmware', t('固件版本', 'Firmware')],
+] as const;
+const bleRows = bleFields.map(([key, label]) => {
+  const row = append(bleData, 'div', 'setting');
+  append(row, 'span', 'setting-title', label);
+  return { key, value: append(row, 'span', 'readonly-pill') };
+});
+const ble = new BleSession(() => new BleMic(), status => {
+  if (mode !== 'ble') return;
+  const first = !bleState;
+  bleState = status;
+  for (const {key, value} of bleRows) {
+    const v = status[key];
+    value.textContent = v == null ? na : typeof v === 'boolean' ? (v ? t('是', 'Yes') : t('否', 'No'))
+      : typeof v === 'number' ? batteryPercent(v) : v;
+  }
+  if (first) { render(); bleLeave.focus(); }
+}, error => { if (mode === 'ble') exit(error); });
+
 const receiverSettings = element('rx-settings');
 rx.forEach(s => row(receiverSettings, s));
 const nc = datum(receiverSettings, t('硬件降噪', 'Hardware noise reduction'), t('只能用接收器拨杆调节：O 关闭，L 弱，H 强。', 'Use the receiver switch: O off, L low, H high.'));
@@ -230,7 +268,7 @@ const slots = [1, 2].map(slot => {
   const bars = Array.from({ length: 6 }, () => append(gauge, 'span'));
   const batteryText = append(battery, 'span');
 
-  const meterBlock = append(metrics, 'div', 'meter-block');
+  const meterBlock = append(metrics, 'div', 'telemetry-row');
   const inputLabel = append(meterBlock, 'span', 'telemetry-label');
   const meter = append(meterBlock, 'meter');
   // Relative display only: the receiver does not report a calibrated full scale.
@@ -290,21 +328,24 @@ function renderDeviceInfo(s: Status) {
 }
 
 function render() {
-  const waiting = mode === 'connecting' || (mode === 'device' && !state);
+  const waiting = mode === 'connecting' || (mode === 'device' && !state) || (mode === 'ble' && !bleState);
+  element('ble-panel').hidden = mode !== 'ble' || !bleState;
+  if (mode !== 'idle' && options.hidePopover) options.hidePopover();
   const s = mode === 'demo' || mode === 'device' ? state : undefined;
   landing.hidden = mode !== 'idle';
   element('connecting').hidden = !waiting;
   element('connection').hidden = waiting;
   consoleView.hidden = !s;
-  connect.disabled = !ready || !compatible || mode === 'connecting';
+  connect.disabled = !ready || mode !== 'idle';
   demo.disabled = mode === 'connecting';
   for (const button of languageButtons) button.disabled = working || waiting;
   leave.textContent = mode === 'demo' ? t('退出演示', 'Exit demo') : t('断开设备', 'Disconnect');
   element('demo-banner').hidden = mode !== 'demo';
   element('connection').dataset.state =
-    mode === 'device' ? (state ? 'ready' : 'busy') : mode === 'demo' ? 'demo' : mode === 'connecting' ? 'busy' : 'idle';
+    waiting ? 'busy' : mode === 'ble' || mode === 'device' ? 'ready' : mode;
   element('connection-text').textContent = ({
     idle: t('未连接', 'Disconnected'),
+    ble: t('设备在线 · 蓝牙', 'Online · BLE'),
     connecting: t('正在连接', 'Connecting'),
     device: state ? t('设备在线 · USB', 'Online · USB') : t('等待设备状态', 'Waiting for device status'),
     demo: t('演示模式', 'Demo mode'),
@@ -339,7 +380,7 @@ function render() {
         slot.gauge.dataset.filled = String(filled);
         slot.bars.forEach((bar, i) => bar.classList.toggle('filled', i < filled));
       }
-      const percent = filled === null ? '—' : `≈${Math.round(filled / 6 * 100)}%`;
+      const percent = grade ? batteryPercent(grade) : '—';
       const text = percent + (txStatus?.charging ? t(' · 充电中', ' · Charging') : '');
       if (slot.batteryText.textContent !== text) slot.batteryText.textContent = text;
       slot.meterBlock.hidden = txStatus?.input_level == null;
@@ -460,6 +501,7 @@ function exit(error?: string) {
   ++operation;
   working = false;
   state = undefined;
+  bleState = undefined;
   lastControls = '';
   mode = 'idle';
   message(feedback, '');
@@ -467,8 +509,8 @@ function exit(error?: string) {
     notice,
     error
       ? t(`连接已结束：${error}`, `Connection ended: ${error}`)
-      : compatible
-        ? t('插入接收器后，点击连接并选择设备。', 'Plug in the receiver, then click Connect and select it.')
+      : compatible || bluetooth
+        ? instructions
         : t('此环境不支持 WebUSB。请使用桌面版 Chrome 或 Edge 打开 HTTPS 页面。', 'WebUSB is unavailable. Open this HTTPS page in desktop Chrome or Edge.'),
     !!error,
   );
@@ -476,7 +518,21 @@ function exit(error?: string) {
   (connect.disabled ? demo : connect).focus();
 }
 
-connect.addEventListener('click', () => {
+bleConnect.addEventListener('click', connectBle);
+element('usb-connect').addEventListener('click', connectUsb);
+
+function connectBle() {
+  if (mode !== 'idle' || !ready || !bluetooth) return;
+  mode = 'ble';
+  const id = ++operation;
+  const connection = ble.connect();
+  render();
+  void connection.catch(e => { if (id === operation) exit(explain(e)); });
+}
+bleLeave.addEventListener('click', () => { void ble.disconnect(); });
+window.addEventListener('pagehide', () => { if (mode === 'ble') void ble.disconnect(); });
+
+function connectUsb() {
   if (mode !== 'idle' || !ready || !compatible) return;
   allowAutoConnect = true;
   mode = 'connecting';
@@ -494,7 +550,7 @@ connect.addEventListener('click', () => {
     .catch(e => {
       if (id === operation) exit(explain(e));
     });
-});
+}
 
 leave.addEventListener('click', () => {
   if (mode === 'demo') {
@@ -627,11 +683,11 @@ if ('serviceWorker' in navigator) {
     });
   }, { once: true });
 }
-if (compatible) {
+if (compatible || bluetooth) {
   void init()
     .then(() => {
       ready = true;
-      session.startAuto(
+      if (compatible) session.startAuto(
         () => allowAutoConnect && mode === 'idle',
         () => {
           ++operation;
@@ -639,7 +695,7 @@ if (compatible) {
           render();
         },
       );
-      message(notice, t('插入接收器后，点击连接并选择设备。', 'Plug in the receiver, then click Connect and select it.'));
+      message(notice, instructions);
       render();
     })
     .catch(e => message(notice, t(`无法初始化 USB 控制模块：${explain(e)}。你仍可查看演示。`, `USB controls failed to load: ${explain(e)} You can still try the demo.`), true));

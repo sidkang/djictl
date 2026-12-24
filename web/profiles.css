@@ -30,7 +30,7 @@
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font: 600 11px/1 var(--mono);
+  font: 600 11px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -98,7 +98,7 @@
 
 .profile-label {
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--muted);
   line-height: 1.3;
 }
@@ -163,7 +163,7 @@
   padding: 0 13px;
   border-radius: 8px;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .profile-save-row .profile-btn {
@@ -199,8 +199,8 @@
   border: 1px solid var(--line-strong);
   background: var(--glass);
   color: var(--ink-secondary);
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   box-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.04);
 }
 

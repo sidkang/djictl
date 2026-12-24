@@ -42,6 +42,11 @@ export interface Status {
   transmitters: Transmitter[];
 }
 
+// Direct BLE has no receiver, channel mapping, or USB slot number.
+export type BleStatus = Pick<Transmitter,
+  'firmware' | 'battery_level' | 'charging' | 'auto_off' | 'led_on' |
+  'noise_cancellation_via_button'>;
+
 export interface Mic {
   push(bytes: Uint8Array): string;
   prepare(key: string, value: string, seq: number): Uint8Array;
