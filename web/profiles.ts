@@ -1,5 +1,5 @@
 import { t } from './i18n.ts';
-import type { ToolContext } from './tools.ts';
+import type { ToolContext } from './tools.js';
 import { formatProfiles, parseProfiles, planProfile, readSettings, validName, type Profiles } from './profile-data.ts';
 
 const storageKey = 'djictl-profiles';
@@ -88,7 +88,7 @@ export function mountProfiles(container: HTMLElement, ctx: ToolContext): () => v
   const nameLabel = document.createElement('label');
   nameLabel.className = 'profile-label';
   nameLabel.htmlFor = 'profile-name';
-  nameLabel.textContent = t('保存当前设置', 'Save current settings');
+  nameLabel.textContent = t('保存接收器与发射器共享设置', 'Save receiver and shared transmitter settings');
   const name = document.createElement('input');
   name.id = 'profile-name';
   name.type = 'text';

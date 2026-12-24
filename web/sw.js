@@ -2,15 +2,18 @@
 const scope = self.registration.scope;
 const prefix = `djictl:${scope}:`;
 const cacheName = prefix + VERSION;
-const home = new URL('./index.html', scope).href;
-const urls = new Map(ASSETS.map(([path, integrity]) => [new URL(path, scope).href, integrity]));
+// Cache the directory directly: Cloudflare redirects index.html, and Chrome
+// rejects cached redirected responses on navigation.
+const urls = new Map(ASSETS.map(([path, integrity]) => [
+  path === './index.html' ? scope : new URL(path, scope).href, integrity,
+]));
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     // SRI prevents activating a mixed release during a rolling deployment.
     await cache.addAll([...urls].map(([url, integrity]) => new Request(url, {
-      cache: 'reload', integrity, mode: 'same-origin',
+      cache: 'reload', integrity, mode: 'same-origin', redirect: 'error',
     })));
   })());
   // Do not skip waiting: live clients may have an active WebUSB session.
@@ -29,12 +32,12 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
   const url = new URL(request.url);
   url.search = '';
-  if (request.mode === 'navigate' && url.href === scope) url.href = home;
+  if (request.mode === 'navigate' && url.href === scope + 'index.html') url.href = scope;
   const integrity = urls.get(url.href);
   if (!integrity) return;
   // Serve a consistent release to each controlled page, online or offline.
   event.respondWith((async () => {
     const cached = await (await caches.open(cacheName)).match(url.href);
-    return cached ?? fetch(url.href, { integrity, mode: 'same-origin' });
+    return cached ?? fetch(url.href, { integrity, mode: 'same-origin', redirect: 'error' });
   })());
 });

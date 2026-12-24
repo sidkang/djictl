@@ -1,6 +1,6 @@
 //! Browser bindings for the shared protocol. JavaScript owns the USB session and timeouts.
 use djictl_core::{
-    Decoder, Status, frames,
+    Confirmation, Decoder, Pending, Status, frames,
     settings::{self, Change},
 };
 use serde::Serialize;
@@ -16,15 +16,6 @@ struct Update {
     confirmed: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
-}
-
-struct Pending {
-    seq: u16,
-    key: String,
-    value: String,
-    tx_mask: Option<u8>,
-    // Ignore all pre-ACK status for confirmation, but continue displaying it.
-    confirmation: Option<Decoder>,
 }
 
 #[derive(Default)]
@@ -83,21 +74,11 @@ impl Mic {
         }
         let seq = seq as u16;
         let (plan, tx_mask) = self.plan(key, value)?;
-        let [change] = plan.as_slice() else {
-            return if plan.is_empty() {
-                Ok(Vec::new())
-            } else {
-                Err("expected one setting change".into())
-            };
+        let Some(change) = plan.first() else {
+            return Ok(Vec::new());
         };
         let packet = change.packet(seq);
-        self.pending = Some(Pending {
-            seq,
-            key: change.key().into(),
-            value: change.value(),
-            tx_mask: change.key().starts_with("tx").then_some(tx_mask),
-            confirmation: None,
-        });
+        self.pending = Some(Pending::new(change, seq, tx_mask));
         Ok(packet)
     }
 
@@ -107,34 +88,20 @@ impl Mic {
         for frame in frames(&mut self.bytes) {
             let live = self.decoder.push(&frame);
             if let Some(pending) = self.pending.as_mut() {
-                if pending
-                    .tx_mask
-                    .is_some_and(|mask| live.as_ref().is_some_and(|status| status.tx_mask != mask))
-                {
-                    update.confirmed = Some(false);
-                    update.error =
-                        Some("transmitter connection changed; setting was not confirmed".into());
-                    self.pending = None;
-                } else if let Some(confirmation) = pending.confirmation.as_mut() {
-                    if confirmation.push(&frame).is_some_and(|status| {
-                        settings::get(&status, &pending.key).as_deref()
-                            == Ok(pending.value.as_str())
-                    }) {
+                match pending.observe(&frame) {
+                    Ok(Confirmation::Waiting) => {}
+                    Ok(Confirmation::Acknowledged) => update.ack = Some("ok"),
+                    Ok(Confirmation::Verified) => {
                         update.confirmed = Some(true);
                         self.pending = None;
                     }
-                } else if let Some(ack) = settings::ack(&frame, pending.seq) {
-                    match ack {
-                        Ok(()) => {
-                            update.ack = Some("ok");
-                            pending.confirmation = Some(Decoder::default());
-                        }
-                        Err(error) => {
+                    Err(error) => {
+                        if !pending.acknowledged() && frame[9..11] == [0x5b, 1] {
                             update.ack = Some("rejected");
-                            update.confirmed = Some(false);
-                            update.error = Some(error);
-                            self.pending = None;
                         }
+                        update.confirmed = Some(false);
+                        update.error = Some(error);
+                        self.pending = None;
                     }
                 }
             }

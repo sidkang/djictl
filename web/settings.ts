@@ -1,5 +1,5 @@
 import { t } from './i18n.ts';
-import type { Status } from './types.ts';
+import type { Status } from './types.js';
 
 const sw = (v?: boolean | null) => (v == null ? '' : v ? 'on' : 'off');
 const val = (v?: number | null) => (v == null ? '' : String(v));

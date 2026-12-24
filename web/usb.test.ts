@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { Session } from './usb.ts';
-import type { Mic, MicUpdate, Status } from './types.ts';
+import type { Mic, MicUpdate, Status } from './types.js';
 
 const snapshot: Status = {
   gain_db: 0,

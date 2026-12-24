@@ -67,7 +67,13 @@ fn prepare_validates_without_turning_failed_or_noop_plans_into_writes() {
     assert_eq!(packet, Change::parse("rx.gain", "6").unwrap().packet(123));
     assert!(mic.prepare_change("rx.gain", "12", 124.0).is_err());
     mic.cancel();
+    let late = mic.ingest(&[frame(123, 0x80, 1, &[0]), runtime(6, 2, true)].concat());
+    assert_eq!((late.ack, late.confirmed), (None, None));
     assert!(mic.prepare_change("rx.gain", "12", 124.0).is_ok());
+    assert_eq!(mic.ingest(&frame(123, 0x80, 1, &[0])).ack, None);
+    assert_eq!(mic.ingest(&runtime(12, 2, true)).confirmed, None);
+    let verified = mic.ingest(&[frame(124, 0x80, 1, &[0]), runtime(12, 2, true)].concat());
+    assert_eq!(verified.confirmed, Some(true));
 }
 
 #[test]
@@ -101,6 +107,17 @@ fn json_reports_ack_and_confirmed_with_full_status() {
     assert_eq!(data["status"]["transmitters"][0]["slot"], 2);
     assert_eq!(data["status"]["transmitters"][0]["led_on"], false);
     assert_eq!(mic.push(&[]), "{}");
+}
+
+#[test]
+fn topology_change_before_ack_cannot_be_hidden_by_reconnection() {
+    let mut mic = ready();
+    mic.prepare_change("tx.led", "off", 7.0).unwrap();
+    let lost = mic.ingest(&runtime(0, 0, false));
+    assert_eq!(lost.ack, None);
+    assert_eq!(lost.confirmed, Some(false));
+    let late = mic.ingest(&[frame(7, 0x80, 1, &[0]), runtime(0, 2, false)].concat());
+    assert_eq!((late.ack, late.confirmed), (None, None));
 }
 
 #[test]

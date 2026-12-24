@@ -30,7 +30,7 @@ djictl profile apply meeting --dry-run
 
 ### Profiles
 
-All profiles live in `~/.config/djictl/profiles.toml` (respecting `XDG_CONFIG_HOME`). `profile save` adds a new name without overwriting existing entries. Sections use `[<name>.rx]` and `[<name>.tx]` with integer gains, a string channel, and TOML booleans; omitted keys are left unchanged. See the [profile example](../SPEC.md#profiles).
+All profiles live in `~/.config/djictl/profiles.toml` (respecting `XDG_CONFIG_HOME`). `profile save` adds a new name without overwriting existing entries. Sections use `[<name>.rx]` and `[<name>.tx]` with integer gains, a string channel, and TOML booleans; omitted keys are left unchanged. Profiles cover receiver and shared transmitter settings, not per-slot voice tone. See the [profile example](../SPEC.md#profiles).
 
 ### Write safety
 
@@ -48,7 +48,7 @@ Requires Rust stable, Node 22.18+, and npm. `web/build.sh` compiles the WASM mod
 rustup target add wasm32-unknown-unknown
 cargo install --locked wasm-bindgen-cli --version 0.2.130
 sh web/build.sh
-node --experimental-strip-types --test web/*.test.ts web/*.test.mjs
+node --experimental-strip-types --test web/*.test.ts web/*.test.mjs web/wasm.integration.mjs
 npx --yes http-server@14.1.1 target/web -a 127.0.0.1 -p 8080 -c-1
 ```
 
@@ -63,6 +63,7 @@ Open `http://127.0.0.1:8080` in desktop Chrome or Edge. Demo mode runs on synthe
 
 Deploy the contents of `target/web/` over HTTPS with `.wasm` served as `application/wasm`. No backend, telemetry, or native CLI is needed.
 
+- Cloudflare applies [`_headers`](../web/_headers) automatically. On other hosts configure equivalent security and cache headers.
 - USB control uses only vendor interface 6 and never resets the USB device.
 - On Windows, bind WinUSB to interface 6 only. On Linux, you may need device permissions (udev). Do not replace audio or HID drivers.
 - After you grant permission once, the page can auto-reconnect a single authorized receiver on load or hotplug without writing settings. Disconnecting manually pauses auto-connect for that page session.

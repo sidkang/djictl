@@ -1,5 +1,5 @@
 import { t } from './i18n.ts';
-import type { ToolContext } from './tools.ts';
+import type { ToolContext } from './tools.js';
 import { captureSample, DURATION_MS } from './capture.ts';
 
 export function mountAudio(container: HTMLElement, ctx: ToolContext): () => void {
@@ -51,9 +51,15 @@ export function mountAudio(container: HTMLElement, ctx: ToolContext): () => void
     URL.revokeObjectURL(slot.url);
     slot.url = '';
   };
-  const clear = () => {
+  const cancel = () => {
     active?.abort();
+    active = undefined;
+    recording = undefined;
+    slots.forEach(paint);
+  };
+  const clear = () => {
     slots.forEach(clearSlot);
+    cancel();
     details.open = false;
   };
   const canRecord = () => available && ctx.mode() === 'device' && !!ctx.status() && !ctx.busy() && !active;
@@ -95,7 +101,7 @@ export function mountAudio(container: HTMLElement, ctx: ToolContext): () => void
       slot.player.addEventListener(event, () => paint(slot));
     }
     slot.button.addEventListener('click', async () => {
-      if (recording === slot) { active?.abort(); update(); return; }
+      if (recording === slot) { cancel(); update(); return; }
       if (!canRecord()) return;
       slots.forEach(other => other.player.pause());
       const controller = new AbortController();

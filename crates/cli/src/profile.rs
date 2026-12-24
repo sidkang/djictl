@@ -25,14 +25,17 @@ fn load() -> Result<(PathBuf, DocumentMut)> {
 
 pub fn list() -> Result<()> {
     let (_, doc) = load()?;
-    for (name, _) in doc.iter() {
-        println!("{name}");
+    for (name, item) in doc.iter() {
+        if item.is_table_like() && validate_name(name).is_ok() {
+            println!("{name}");
+        }
     }
     Ok(())
 }
 
 fn validate_name(name: &str) -> Result<()> {
-    if name.is_empty()
+    if name == "--dry-run"
+        || name.is_empty()
         || !name
             .chars()
             .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
@@ -143,7 +146,7 @@ pub fn save(name: &str, status: &Status) -> Result<()> {
     let (path, mut doc) = load()?;
     insert(&mut doc, name, status)?;
     fs::create_dir_all(path.parent().unwrap())?;
-    let tmp = path.with_extension("toml.tmp");
+    let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
     let mut file = fs::File::create_new(&tmp)?;
     let result = (|| -> std::io::Result<()> {
         file.write_all(doc.to_string().as_bytes())?;

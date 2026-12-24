@@ -125,7 +125,7 @@ function row(parent: HTMLElement, setting: Setting) {
     const thumb = append(button, 'span', 'switch-thumb');
     thumb.setAttribute('aria-hidden', 'true');
     button.addEventListener('click', () => {
-      if (working || !state || button.disabled) return;
+      if (working || !state) return;
       const before = validValue(setting, setting.get(state));
       if (before !== 'on' && before !== 'off') return;
       const value = before === 'on' ? 'off' : 'on';
@@ -148,7 +148,7 @@ function row(parent: HTMLElement, setting: Setting) {
       button.setAttribute('aria-checked', 'false');
       button.disabled = true;
       button.addEventListener('click', () => {
-        if (working || !state || button.disabled) return;
+        if (working || !state) return;
         const before = validValue(setting, setting.get(state));
         if (!before || before === value) return;
         applyChange(setting, before, value);
@@ -269,22 +269,20 @@ function supported(key: string, value: string): boolean {
   return true;
 }
 
-function renderDeviceInfo(s?: Status) {
+function renderDeviceInfo(s: Status) {
   element('info-transport').textContent = mode === 'demo'
     ? t('模拟设备', 'Simulated device')
     : t('USB 控制接口 6 · 2CA3:4011', 'USB control interface 6 · 2CA3:4011');
 
-  const rxState = element('info-rx-state');
-  rxState.textContent = s ? t('在线', 'Online') : t('等待状态', 'Waiting for status');
-  rxState.classList.toggle('muted', !s);
-  element('info-rx-model').textContent = s ? (s.receiver.model ?? 'DJI Mobile RX') : '—';
-  element('info-rx-fw').textContent = s ? (s.receiver.firmware ?? na) : '—';
+  element('info-rx-state').textContent = t('在线', 'Online');
+  element('info-rx-model').textContent = s.receiver.model ?? 'DJI Mobile RX';
+  element('info-rx-fw').textContent = s.receiver.firmware ?? na;
 
   for (const slotNum of [1, 2] as const) {
-    const online = !!(s && (s.tx_mask & (1 << (slotNum - 1))));
-    const txStatus = s?.transmitters.find(item => item.slot === slotNum);
+    const online = !!(s.tx_mask & (1 << (slotNum - 1)));
+    const txStatus = s.transmitters.find(item => item.slot === slotNum);
     const stateEl = element(`info-tx${slotNum}-state`);
-    stateEl.textContent = !s ? t('等待状态', 'Waiting for status') : online ? t('在线', 'Online') : t('未连接', 'Disconnected');
+    stateEl.textContent = online ? t('在线', 'Online') : t('未连接', 'Disconnected');
     stateEl.classList.toggle('muted', !online);
     element(`info-tx${slotNum}-model`).textContent = online ? (txStatus?.model ?? na) : '—';
     element(`info-tx${slotNum}-fw`).textContent = online ? (txStatus?.firmware ?? na) : '—';
@@ -293,11 +291,11 @@ function renderDeviceInfo(s?: Status) {
 
 function render() {
   const waiting = mode === 'connecting' || (mode === 'device' && !state);
-  const main = mode === 'demo' || (mode === 'device' && !!state);
+  const s = mode === 'demo' || mode === 'device' ? state : undefined;
   landing.hidden = mode !== 'idle';
   element('connecting').hidden = !waiting;
   element('connection').hidden = waiting;
-  consoleView.hidden = !main;
+  consoleView.hidden = !s;
   connect.disabled = !ready || !compatible || mode === 'connecting';
   demo.disabled = mode === 'connecting';
   for (const button of languageButtons) button.disabled = working || waiting;
@@ -313,26 +311,24 @@ function render() {
   })[mode];
 
   for (const refreshTool of tools) refreshTool();
-  if (!main) return;
+  if (!s) return;
+  element('console-title').textContent = s.receiver.model ?? 'DJI Mobile RX';
 
-  const s = state;
-  element('console-title').textContent = s ? (s.receiver.model ?? 'DJI Mobile RX') : t('设备控制', 'Device controls');
-
-  nc.textContent = noise(s?.receiver.noise_cancellation);
-  speaker.textContent = s?.receiver.plug_free_external_speaker == null
+  nc.textContent = noise(s.receiver.noise_cancellation);
+  speaker.textContent = s.receiver.plug_free_external_speaker == null
     ? na
     : s.receiver.plug_free_external_speaker
       ? t('开启', 'On')
       : t('关闭', 'Off');
 
   for (const slot of slots) {
-    const online = !!(s && (s.tx_mask & (1 << (slot.slot - 1))));
-    const txStatus = s?.transmitters.find(item => item.slot === slot.slot);
+    const online = !!(s.tx_mask & (1 << (slot.slot - 1)));
+    const txStatus = s.transmitters.find(item => item.slot === slot.slot);
     slot.panel.classList.toggle('is-online', online);
-    slot.badge.textContent = !s ? t('等待状态', 'Waiting for status') : online ? t('在线', 'Online') : t('未连接', 'Disconnected');
+    slot.badge.textContent = online ? t('在线', 'Online') : t('未连接', 'Disconnected');
     slot.badge.classList.toggle('offline', !online);
     slot.empty.hidden = online;
-    slot.empty.textContent = !s ? t('正在等待接收器上报发射器状态…', 'Waiting for the receiver to report transmitter status…') : t('未收到此槽位的发射器状态', 'No transmitter status for this slot');
+    slot.empty.textContent = t('未收到此槽位的发射器状态', 'No transmitter status for this slot');
     slot.metrics.hidden = !online;
     if (online) {
       // Seven reported grades, including empty: 1 = full, 7 = empty.
@@ -348,7 +344,7 @@ function render() {
       if (slot.batteryText.textContent !== text) slot.batteryText.textContent = text;
       slot.meterBlock.hidden = txStatus?.input_level == null;
       slot.meter.value = txStatus?.input_level ?? 0;
-      const mixed = s?.receiver.channel_mode === 0;
+      const mixed = s.receiver.channel_mode === 0;
       const label = mixed ? t('混合输入电平', 'Mixed input level') : t('输入电平', 'Input level');
       if (slot.inputLabel.textContent !== label) {
         slot.inputLabel.textContent = label;
@@ -363,29 +359,22 @@ function render() {
   const key = JSON.stringify([
     mode,
     working,
-    s?.tx_mask,
-    s?.receiver.model,
-    s?.receiver.firmware,
-    s?.receiver.channel_mode,
-    s?.receiver.safety_track,
-    s?.transmitters.map(t => [t.slot, t.model, t.firmware, t.low_cut, t.led_on, t.auto_off]),
-    s && controls.map(c => c.setting.get(s)),
+    s.tx_mask,
+    s.receiver.model,
+    s.receiver.firmware,
+    s.receiver.channel_mode,
+    s.receiver.safety_track,
+    s.transmitters.map(t => [t.slot, t.model, t.firmware, t.low_cut, t.led_on, t.auto_off]),
+    controls.map(c => c.setting.get(s)),
   ]);
   if (key === lastControls) return;
   lastControls = key;
 
   for (const control of controls) {
     const { setting, note } = control;
-    const current = s ? validValue(setting, setting.get(s)) : '';
+    const current = validValue(setting, setting.get(s));
 
     if (control.kind === 'switch') {
-      if (!s) {
-        control.button.dataset.state = 'unknown';
-        control.button.setAttribute('aria-checked', 'false');
-        control.button.disabled = true;
-        setNote(note, t('等待设备状态', 'Waiting for device status'), 'muted');
-        continue;
-      }
       if (current !== 'on' && current !== 'off') {
         control.button.dataset.state = 'unknown';
         control.button.setAttribute('aria-checked', 'false');
@@ -415,24 +404,20 @@ function render() {
     }
 
     if (control.kind === 'segmented') {
-      if (!s || !current) {
+      if (!current) {
         for (const item of control.buttons) {
           item.button.setAttribute('aria-checked', 'false');
           item.button.disabled = true;
         }
-        setNote(note, !s ? t('等待设备状态', 'Waiting for device status') : t('状态未知', 'Unknown status'), 'muted');
+        setNote(note, t('状态未知', 'Unknown status'), 'muted');
         continue;
       }
-      let editable = false;
-      for (const item of control.buttons) {
-        const available = supported(setting.key, item.value);
-        if (available && item.value !== current) editable = true;
-      }
+      const enabled = control.buttons.filter(item => item.value !== current && supported(setting.key, item.value));
+      const editable = enabled.length > 0;
       for (const item of control.buttons) {
         const isCurrent = item.value === current;
-        const available = supported(setting.key, item.value);
-        item.button.setAttribute('aria-checked', isCurrent ? 'true' : 'false');
-        item.button.disabled = working || (!isCurrent && !available) || (isCurrent && !editable);
+        item.button.setAttribute('aria-checked', String(isCurrent));
+        item.button.disabled = working || !(isCurrent ? editable : enabled.includes(item));
       }
       if (setting.key === 'rx.channel' && s.receiver.safety_track) {
         setNote(note, t('切换立体声前，请先关闭安全音轨', 'Turn off the safety track before switching to stereo'), 'warn');
@@ -444,12 +429,10 @@ function render() {
       continue;
     }
 
-    const editable = !!s && setting.choices.some(([v]) => v !== current && supported(setting.key, v));
+    const editable = setting.choices.some(([v]) => v !== current && supported(setting.key, v));
     if (!working && !control.slider.matches(':active')) control.display(current);
     control.slider.disabled = working || !current || !editable;
-    if (!s) {
-      setNote(note, t('等待设备状态', 'Waiting for device status'), 'muted');
-    } else if (!current) {
+    if (!current) {
       setNote(note, t('状态未知', 'Unknown status'), 'muted');
     } else if (!editable) {
       setNote(note, t('当前状态不可修改', 'Not editable in the current state'), 'muted');
@@ -460,11 +443,6 @@ function render() {
 }
 
 let feedbackTimer: number | undefined;
-
-function success(text: string) {
-  message(feedback, text);
-
-}
 
 function message(node: HTMLElement, text: string, error = false) {
   if (node === feedback) {
@@ -603,7 +581,7 @@ function applyChange(setting: Setting, before: string, value: string) {
   const fullName = settingFullName(setting);
   void applyBatch({ [setting.key]: value })
     .then(() => {
-      if (operation === id) success(t(`已应用「${fullName}」。`, `Applied ${fullName}.`));
+      if (operation === id) message(feedback, t(`已应用「${fullName}」。`, `Applied ${fullName}.`));
     })
     .catch(e => {
       if (operation === id) message(feedback, t(`未能确认「${fullName}」：${explain(e)}。请检查当前状态后再试。`, `Could not confirm ${fullName}: ${explain(e)} Check the current state before retrying.`), true);
@@ -631,8 +609,7 @@ const toolContext: ToolContext = {
   apply: applyBatch,
   notify: (text, error = false) => {
     if (mode !== 'device' && mode !== 'demo') return;
-    if (error || !text) message(feedback, text, error);
-    else success(text);
+    message(feedback, text, error);
   },
 };
 const tools = [

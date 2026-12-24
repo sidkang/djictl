@@ -63,6 +63,7 @@ test('subdirectory precache uses integrity and serves offline only inside its sc
           for (const req of reqs) {
             assert.ok(req.integrity.startsWith('sha256-'));
             assert.equal(req.cache, 'reload');
+            assert.equal(req.redirect, 'error');
             archived.add(req.url);
           }
         },
@@ -73,12 +74,31 @@ test('subdirectory precache uses integrity and serves offline only inside its sc
   });
   await worker.lifecycle('install');
   assert.match(cacheName, /^djictl:https:\/\/example.com\/tools\/djictl\/:\w+$/);
-  assert.deepEqual([...archived], [scope + 'index.html', scope + 'pkg/app.wasm']);
-  assert.equal(await worker.request(scope + '?q=1'), scope + 'index.html');
+  assert.deepEqual([...archived], [scope, scope + 'pkg/app.wasm']);
+  assert.equal(await worker.request(scope + '?q=1'), scope);
+  assert.equal(await worker.request(scope + 'index.html'), scope);
   assert.equal(await worker.request(scope + 'pkg/app.wasm', 'cors'), scope + 'pkg/app.wasm');
   assert.equal(worker.request(scope + 'unknown'), undefined);
   assert.equal(worker.request('https://example.com/index.html'), undefined);
   assert.equal(worker.request(scope, 'navigate', 'POST'), undefined);
+});
+
+test('language reloads at the site root never fetch the redirected index.html', async t => {
+  const { build } = await fixture(t);
+  const root = 'https://example.com/';
+  const worker = run(await build(), {
+    scopeUrl: root,
+    caches: { open: async () => ({ match: async () => undefined }) },
+    fetch(url, options) {
+      assert.equal(url, root);
+      assert.equal(options.redirect, 'error');
+      assert.ok(options.integrity.startsWith('sha256-'));
+      return 'app shell';
+    },
+  });
+  for (const path of ['', 'index.html', '?lang=en']) {
+    assert.equal(await worker.request(root + path), 'app shell');
+  }
 });
 
 test('update activation removes only previous builds in the exact scope', async t => {

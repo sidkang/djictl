@@ -1,6 +1,6 @@
 import { t } from './i18n.ts';
-import type { ToolContext } from './tools.ts';
-import type { Status } from './types.ts';
+import type { ToolContext } from './tools.js';
+import type { Status } from './types.js';
 
 // Never serialize raw device strings, IDs, settings or meter readings into a report.
 function identity({model, firmware}: Status['receiver'] | Status['transmitters'][number]) {

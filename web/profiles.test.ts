@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatProfiles, parseProfiles, planProfile, readSettings } from './profile-data.ts';
-import type { Status, Transmitter } from './types.ts';
+import type { Status, Transmitter } from './types.js';
+
+test('rejects the reserved CLI flag as a profile name', () => {
+  assert.throws(() => parseProfiles('[--dry-run.rx]\ngain = 0'));
+});
 
 const status: Status = {
   gain_db: 0,

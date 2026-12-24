@@ -1,5 +1,5 @@
 import { t } from './i18n.ts';
-import type { Mic, MicUpdate, Status } from './types.ts';
+import type { Mic, MicUpdate, Status } from './types.js';
 
 const VENDOR = 0x2ca3;
 const PRODUCT = 0x4011;

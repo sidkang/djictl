@@ -44,7 +44,7 @@ fn parse_args<'a>(args: &[&'a str]) -> Result<Command<'a>> {
             }
         }
         ["profile"] => Command::Profiles,
-        ["profile", "save", name] => Command::Save(name),
+        ["profile", "save", name] if *name != "--dry-run" => Command::Save(name),
         ["profile", "apply", name] | ["profile", "apply", name, "--dry-run"]
             if *name != "--dry-run" =>
         {
@@ -98,6 +98,7 @@ fn args_place_dry_run_only_after_a_complete_write() {
             dry_run: true
         }
     );
+    assert!(parse_args(&["profile", "save", "--dry-run"]).is_err());
     assert!(parse_args(&["profile", "apply", "--dry-run"]).is_err());
     assert!(parse_args(&["set", "rx.gain", "--dry-run"]).is_err());
     assert!(parse_args(&["get", "rx.gain", "--dry-run"]).is_err());

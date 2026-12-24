@@ -1,4 +1,4 @@
-import type { Status } from './types.ts';
+import type { Status } from './types.js';
 
 export interface ToolContext {
   status(): Status | undefined;

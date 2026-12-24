@@ -1,10 +1,10 @@
 import { t } from './i18n.ts';
-import type { Status } from './types.ts';
-import type { ToolContext } from './tools.ts';
+import type { Status } from './types.js';
+import type { ToolContext } from './tools.js';
 
 type Changes = Record<string, string>;
 export type Profiles = Map<string, Changes>;
-export const validName = /^[\p{L}\p{N}_-]+$/u;
+export const validName = /^(?!--dry-run$)[\p{L}\p{N}_-]+$/u;
 const boolKeys = new Set([
   'rx.auto-off', 'rx.safety-track', 'rx.clipping-control',
   'tx.auto-off', 'tx.low-cut', 'tx.led',

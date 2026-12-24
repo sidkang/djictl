@@ -1,4 +1,4 @@
-import type { Status, Transmitter } from './types.ts';
+import type { Status, Transmitter } from './types.js';
 
 const sampleTx: Transmitter = {
   slot: 2,

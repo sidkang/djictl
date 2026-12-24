@@ -1,7 +1,7 @@
 use crate::Result;
 use crate::usb::{READ_TIMEOUT, open, read, snapshot};
 use djictl_core::{
-    Decoder, Status, frames,
+    Confirmation, Decoder, Pending, Status, frames,
     settings::{self, Change},
 };
 use nusb::{
@@ -92,34 +92,19 @@ fn confirm(
     original_tx_mask: u8,
 ) -> Result<()> {
     let mut bytes = Vec::new();
-    let mut decoder = Decoder::default();
-    let mut acknowledged = false;
+    let mut pending = Pending::new(change, seq, original_tx_mask);
     let mut deadline = Instant::now() + READ_TIMEOUT;
-    let desired = change.value();
     while let Some(chunk) = next(deadline).map_err(|e| format!("{e}; setting was not confirmed"))? {
         bytes.extend(chunk);
         for frame in frames(&mut bytes) {
-            if !acknowledged {
-                if let Some(result) = settings::ack(&frame, seq) {
-                    result?;
-                    acknowledged = true;
-                    deadline = Instant::now() + READ_TIMEOUT;
-                }
-                continue;
-            }
-            // Start with an empty decoder after the matching ACK. An identity or
-            // level frame cannot confirm a setting carried by a runtime record.
-            if let Some(status) = decoder.push(&frame) {
-                if change.key().starts_with("tx") && status.tx_mask != original_tx_mask {
-                    return Err("transmitter connection changed; setting was not confirmed".into());
-                }
-                if settings::get(&status, change.key()).as_deref() == Ok(desired.as_str()) {
-                    return Ok(());
-                }
+            match pending.observe(&frame)? {
+                Confirmation::Waiting => {}
+                Confirmation::Acknowledged => deadline = Instant::now() + READ_TIMEOUT,
+                Confirmation::Verified => return Ok(()),
             }
         }
     }
-    Err(if acknowledged {
+    Err(if pending.acknowledged() {
         "device acknowledged the command, but its state did not confirm the change"
     } else {
         "no matching acknowledgment; setting was not confirmed"
