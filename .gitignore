@@ -1,3 +1,6 @@
 /target/
 /web/pkg/
 .DS_Store
+/.wrangler/
+.env*
+.dev.vars*

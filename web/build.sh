@@ -15,5 +15,7 @@ cp web/index.html web/*.css web/manifest.webmanifest "$stage/"
 cp web/icons/*.png "$stage/icons/"
 cp web/pkg/djictl_wasm.js web/pkg/djictl_wasm_bg.wasm "$stage/pkg/"
 node web/pwa-build.mjs "$stage"
+# Cloudflare consumes this file at deploy time; it is not a cacheable asset.
+cp web/_headers "$stage/"
 rm -rf "$out"
 mv "$stage" "$out"

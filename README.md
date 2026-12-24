@@ -2,6 +2,8 @@
 
 Configure a DJI Mic Series Mobile Receiver (`2ca3:4011`) over USB from Chrome/Edge or the command line without DJI Mimo.
 
+**[Open the web app](https://djictl.sidkang.com/)** · [CLI guide](docs/usage.md#cli)
+
 ![djictl WebUSB panel in demo mode showing receiver gain, channel controls, and TX2 battery and input levels](docs/web-panel.png)
 
 ## Features
@@ -19,7 +21,7 @@ cargo run --release -p djictl -- status
 cargo run --release -p djictl -- set rx.gain 6 --dry-run
 ```
 
-More: [CLI and profiles](docs/usage.md#cli) · [WebUSB panel and demo](docs/usage.md#webusb-panel) · [Project spec](SPEC.md)
+[Build the web panel locally](docs/usage.md#webusb-panel) · [Project spec](SPEC.md)
 
 ## Hardware limits
 
