@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "djictl — DJI Mic Control",
+  "short_name": "djictl",
+  "description": "Configure supported DJI microphones locally over USB.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "icons": [
+    { "src": "./icons/mic-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/mic-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

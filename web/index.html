@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>djictl — 无线麦克风控制台</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="modulepreload" href="./main.js">
+  <link rel="modulepreload" href="./usb.js">
+  <link rel="modulepreload" href="./pkg/djictl_wasm.js">
+  <link rel="preload" href="./pkg/djictl_wasm_bg.wasm" as="fetch" type="application/wasm" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./profiles.css">
+  <link rel="stylesheet" href="./audio.css">
+  <link rel="stylesheet" href="./report.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a href="./" class="brand" aria-label="djictl 首页" data-aria-en="djictl home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+            <path d="M2.5 10h2.5l2-5.5L10.5 15.5l2.5-5.5h4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">djictl</span>
+        <span class="brand-sub">WebUSB</span>
+      </a>
+      <div class="mast-actions">
+        <div id="language" class="language-picker segmented" role="group" aria-label="显示语言" data-aria-en="Display language">
+          <button class="seg-btn" type="button" value="zh-CN" lang="zh-CN" aria-label="简体中文" title="简体中文">中</button>
+          <button class="seg-btn" type="button" value="en" lang="en" aria-label="English" title="English">EN</button>
+        </div>
+        <div class="connection" id="connection" data-state="idle" role="status" aria-live="polite">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="connection-text">未连接</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    <section id="landing" class="landing" aria-labelledby="intro">
+      <div class="intro">
+        <h1 id="intro"><span data-en="DJI Wireless Mic">DJI 无线麦克风</span><br><span data-en="Control Panel">配置台</span></h1>
+        <p class="lead" data-en="View and change receiver and transmitter settings directly in your browser. No app or account required.">在浏览器中配置接收器和发射器，无需安装或登录。</p>
+        <div class="actions">
+          <button id="connect" class="btn primary" type="button" disabled>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+              <path d="M6.5 2.5v4m7-4v4M4.5 6.5h11v3a5.5 5.5 0 0 1-11 0zm5.5 8.5v3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-en="Connect USB device">连接 USB 设备</span>
+          </button>
+          <button id="demo" class="btn secondary" type="button" data-en="Try demo">查看演示</button>
+        </div>
+        <p class="notice" id="notice" role="status" aria-live="polite" data-en="Loading USB controls…">正在初始化 USB 控制模块…</p>
+        <noscript><p class="notice" data-error>此控制台需要启用 JavaScript。</p></noscript>
+      </div>
+
+      <div class="hardware-card" aria-hidden="true">
+        <div class="hardware-meta">
+          <span>MOBILE RX</span>
+          <span>2CA3:4011 · IF 6</span>
+        </div>
+        <svg class="receiver-art" viewBox="0 0 380 252" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="rx-body" x1="92" y1="82" x2="294" y2="218" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#3a3d45"/>
+              <stop offset="1" stop-color="#22252b"/>
+            </linearGradient>
+            <linearGradient id="rx-plug" x1="152" y1="36" x2="228" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#cfd4dc"/>
+              <stop offset=".5" stop-color="#eef0f4"/>
+              <stop offset="1" stop-color="#bcc3ce"/>
+            </linearGradient>
+            <linearGradient id="rx-screen" x1="126" y1="112" x2="254" y2="160" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#171a20"/>
+              <stop offset="1" stop-color="#101318"/>
+            </linearGradient>
+          </defs>
+          <path d="M190 16v220M34 142h312" stroke="#cbd5e1" stroke-dasharray="3 6"/>
+          <rect x="154" y="34" width="72" height="60" rx="12" fill="url(#rx-plug)" stroke="#94a3b8"/>
+          <path d="M164 54h52m-52 6h52" stroke="#94a3b8" stroke-linecap="round"/>
+          <rect x="94" y="84" width="192" height="122" rx="22" fill="url(#rx-body)" stroke="#475569"/>
+          <rect x="104" y="94" width="172" height="102" rx="16" fill="#2a2d34" stroke="#3f4450"/>
+          <rect x="122" y="109" width="136" height="48" rx="8" fill="url(#rx-screen)" stroke="#474d5a"/>
+          <path d="M136 133h18l7-11 10 21 12-26 10 20 7-4h44" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="139" cy="177" r="3.5" fill="#22c55e"/>
+          <circle cx="152" cy="177" r="3.5" fill="#525866"/>
+          <rect x="218" y="173" width="28" height="3" rx="1.5" fill="#525866"/>
+          <rect x="218" y="179" width="20" height="3" rx="1.5" fill="#3f4450"/>
+          <path d="M94 162H56l-14 14H22m204-122h50l18-18h54" stroke="#94a3b8"/>
+          <circle cx="22" cy="176" r="2.5" fill="#0071e3"/>
+          <circle cx="348" cy="36" r="2.5" fill="#0071e3"/>
+        </svg>
+        <div class="hardware-meta bottom">
+          <span data-en="Control interface only">仅访问控制接口</span>
+          <span data-en="Audio test is opt-in">试听需主动开启</span>
+        </div>
+      </div>
+
+      <div class="spec-strip">
+        <div class="spec-item">
+          <span class="spec-label" data-en="Supported device">支持设备</span>
+          <span class="spec-value">DJI Mic Series Mobile RX</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label" data-en="Connection">通信方式</span>
+          <span class="spec-value" data-en="Direct USB connection">USB 直连</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-label" data-en="Browser">推荐浏览器</span>
+          <span class="spec-value" data-en="Desktop Chrome or Edge">桌面版 Chrome 或 Edge</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="connecting" class="connecting" role="status" hidden>
+      <span class="connecting-spinner" aria-hidden="true"></span>
+      <span data-en="Connecting…">连接中…</span>
+    </div>
+    <section id="console" class="console" aria-labelledby="console-title" hidden>
+      <div class="console-head">
+        <div class="console-heading">
+          <h1 id="console-title">设备控制</h1>
+        </div>
+        <div class="console-actions">
+          <div id="profiles-tool"></div>
+          <button id="leave" class="btn secondary toolbar-btn" type="button">断开设备</button>
+        </div>
+      </div>
+
+      <div class="banner banner-demo" id="demo-banner" hidden>
+        <strong data-en="Demo mode">演示模式</strong>
+        <span data-en="Changes only affect the demo.">更改仅对模拟设备生效。</span>
+      </div>
+
+      <div class="grid">
+        <section class="panel" aria-labelledby="rx-title">
+          <header class="panel-head">
+            <div class="panel-title-group">
+              <span class="tag">RX</span>
+              <h2 id="rx-title" data-en="Receiver">接收器</h2>
+            </div>
+          </header>
+          <div id="rx-settings" class="settings-list"></div>
+        </section>
+
+        <div class="column">
+          <section class="panel" aria-labelledby="tx-title">
+            <header class="panel-head">
+              <div class="panel-title-group">
+                <span class="tag">TX</span>
+                <h2 id="tx-title" data-en="Transmitters">发射器</h2>
+              </div>
+            </header>
+            <div id="slots" class="slots-list"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="shared-title">
+            <header class="panel-head">
+              <div class="panel-title-group">
+                <span class="tag">TX ALL</span>
+                <h2 id="shared-title" data-en="Shared transmitter settings">发射器共享设置</h2>
+              </div>
+            </header>
+            <div id="tx-settings" class="settings-list"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="audio-tool" class="console-tool"></div>
+
+      <section class="panel info-panel" aria-labelledby="info-title">
+        <header class="panel-head">
+          <div class="panel-title-group">
+            <span class="tag">INFO</span>
+            <h2 id="info-title" data-en="Device information">设备信息</h2>
+          </div>
+          <div class="info-actions">
+            <span class="panel-caption mono" id="info-transport">USB 控制接口 6 · 2CA3:4011</span>
+            <div id="report-tool"></div>
+          </div>
+        </header>
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="info-card-head">
+              <span class="info-role" data-en="Receiver RX">接收器 RX</span>
+              <span class="info-state" id="info-rx-state">在线</span>
+            </div>
+            <dl class="info-list">
+              <div class="info-row">
+                <dt data-en="Model">型号</dt>
+                <dd id="info-rx-model">—</dd>
+              </div>
+              <div class="info-row">
+                <dt data-en="Firmware">固件版本</dt>
+                <dd id="info-rx-fw" class="mono">—</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="info-card">
+            <div class="info-card-head">
+              <span class="info-role" data-en="Transmitter TX1">发射器 TX1</span>
+              <span class="info-state muted" id="info-tx1-state">未连接</span>
+            </div>
+            <dl class="info-list">
+              <div class="info-row">
+                <dt data-en="Model">型号</dt>
+                <dd id="info-tx1-model">—</dd>
+              </div>
+              <div class="info-row">
+                <dt data-en="Firmware">固件版本</dt>
+                <dd id="info-tx1-fw" class="mono">—</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="info-card">
+            <div class="info-card-head">
+              <span class="info-role" data-en="Transmitter TX2">发射器 TX2</span>
+              <span class="info-state muted" id="info-tx2-state">未连接</span>
+            </div>
+            <dl class="info-list">
+              <div class="info-row">
+                <dt data-en="Model">型号</dt>
+                <dd id="info-tx2-model">—</dd>
+              </div>
+              <div class="info-row">
+                <dt data-en="Firmware">固件版本</dt>
+                <dd id="info-tx2-fw" class="mono">—</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span class="footer-status"><i aria-hidden="true"></i><span data-en="No device data or recordings uploaded. No usage tracking.">不上传设备数据或录音，不追踪使用行为</span></span>
+      <span data-en="Independent open-source tool · Not affiliated with DJI">独立开源工具 · 与 DJI 无关联</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+</body>
+</html>
